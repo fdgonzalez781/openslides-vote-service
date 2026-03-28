@@ -794,6 +794,24 @@ func validate(poll dsmodels.Poll, v ballotValue) string {
 			return "Your vote has a wrong format"
 		}
 
+	case "STV":
+		switch v.Type() {
+		case ballotValueString:
+			return "Global voting is currently unsupported in STV."
+
+		case ballotValueOptionAmount:
+			return "STV ballot must be option array format"
+
+		case ballotValueOptionString:
+			return "STV ballot cannot be option array format"
+
+		case ballotValueOptionArray:
+			return voteIsValid
+
+		default:
+			return "Your vote has a wrong format"
+		}
+
 	default:
 		return "Your vote has a wrong format"
 	}
@@ -804,6 +822,7 @@ type ballotValue struct {
 	str          string
 	optionAmount map[int]int
 	optionYNA    map[int]string
+	optionArray  []int
 
 	original json.RawMessage
 }
@@ -831,6 +850,11 @@ func (v *ballotValue) UnmarshalJSON(b []byte) error {
 		return nil
 	}
 
+	if err := json.Unmarshal(b, &v.optionArray); err == nil {
+		// voteData is option_id array
+		return nil
+	}
+
 	return fmt.Errorf("unknown vote value: `%s`", b)
 }
 
@@ -839,6 +863,7 @@ const (
 	ballotValueString
 	ballotValueOptionAmount
 	ballotValueOptionString
+	ballotValueOptionArray
 )
 
 func (v *ballotValue) Type() int {
@@ -852,6 +877,10 @@ func (v *ballotValue) Type() int {
 
 	if v.optionYNA != nil {
 		return ballotValueOptionString
+	}
+
+	if v.optionArray != nil {
+		return ballotValueOptionArray
 	}
 
 	return ballotValueUnknown
